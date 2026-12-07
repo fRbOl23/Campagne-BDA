@@ -1,0 +1,1270 @@
+/* Handwriting for the pitch (Dancing Script, SIL Open Font License,
+   bundled in fonts/ so the page doesn't call out to a font service). */
+@font-face {
+  font-family: "Dancing Script";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("fonts/dancing-script-latin.woff2") format("woff2");
+}
+
+:root {
+  --hand: "Dancing Script", "Segoe Script", "URW Chancery L", cursive;
+  --ink: #2b0d08; /* written straight on the paper */
+  --background: #ffffff;
+  --background-rgb: 255, 255, 255;
+  --foreground: #171717;
+  --foreground-rgb: 23, 23, 23;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --background-rgb: 10, 10, 10;
+    --foreground: #ededed;
+    --foreground-rgb: 237, 237, 237;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ---------- Scene: fixed scroll-scrubbed background ---------- */
+
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  /* The sheet of paper behind everything: a seamless tile
+     (tools/paper_prep.py); script.js drifts it a little for depth. */
+  background: #f3ead8 url("scene/paper.webp") repeat 0 0 / 900px auto;
+}
+
+.scene > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- The painted world (behind the content) ---------- */
+
+/* Sized by script.js: a cover-fit of the ART_W × ART_H world, anchored to
+   the bottom of the screen. */
+.world {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+/* The harlequin's place on the paper, in % of the world (ART_W × ART_H in
+   script.js). Multiply lets the paper's grain show through the ink and the
+   watercolour, as if painted on it. It's kept small enough to leave room,
+   where the finger points, for the pitch (placed by script.js). */
+.harlequin-stage {
+  position: absolute;
+  left: var(--harlequin-x, 7%);
+  top: var(--harlequin-y, 38%);
+  width: var(--harlequin-w, 46%);
+  mix-blend-mode: multiply;
+}
+
+/* Washes the drawing back a touch once the content is on screen, so the
+   glass panels stay readable. Opacity driven by script.js. */
+.scene-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(243, 234, 216, 0.4);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Foreground (in front of the content) ---------- */
+
+.scene-front {
+  position: fixed;
+  inset: 0;
+  z-index: 40; /* above content, below the nav (50) */
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Repeating strip; script.js slides background-position as you pan. */
+.bunting-sway {
+  position: absolute;
+  top: 0;
+  left: -2vw;
+  right: -2vw;
+  transform-origin: 50% 0;
+  animation: sway 6s ease-in-out infinite alternate;
+}
+
+.bunting {
+  height: clamp(70px, 14vh, 140px);
+  background: url("scene/bunting.svg") repeat-x left top / auto 100%;
+}
+
+@keyframes sway {
+  from { transform: rotate(-0.4deg) translateY(-4px); }
+  to { transform: rotate(0.4deg) translateY(2px); }
+}
+
+.confetti span {
+  position: absolute;
+  top: -5vh;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0.85;
+  animation: confetti-fall linear infinite;
+}
+
+@keyframes confetti-fall {
+  to { transform: translate3d(var(--dx), 112vh, 0) rotate(var(--spin)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bunting-sway {
+    animation: none;
+  }
+  .confetti {
+    display: none;
+  }
+}
+
+.scene-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--background);
+  color: rgba(var(--foreground-rgb), 0.6);
+  font-size: 0.875rem;
+  transition: opacity 0.3s ease;
+}
+
+.scene-loading.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Nav: floating glass widget ---------- */
+
+.nav-wrapper {
+  position: fixed;
+  inset: 1.5rem 0 auto 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: 0 1rem;
+  pointer-events: none;
+}
+
+.nav-pill {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.75rem 1.5rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  border: 1px solid rgba(var(--foreground-rgb), 0.15);
+  background: rgba(var(--background-rgb), 0.4);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  opacity: 0;
+  transform: translateY(-16px);
+  transition: opacity 0.1s linear;
+  pointer-events: none;
+}
+
+.nav-pill.is-visible {
+  pointer-events: auto;
+}
+
+.nav-logo {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.nav-links {
+  display: flex;
+  gap: 1.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-links li {
+  position: relative;
+}
+
+.nav-links a {
+  display: inline-block;
+  padding: 0.25rem 0;
+}
+
+.nav-links a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: var(--foreground);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease;
+}
+
+.nav-links a:hover::after {
+  transform: scaleX(1);
+}
+
+/* Phones: the links alone (the title is on screen anyway). */
+@media (max-width: 480px) {
+  .nav-pill {
+    padding: 0.65rem 1.1rem;
+  }
+  .nav-logo {
+    display: none;
+  }
+  .nav-links {
+    gap: 1rem;
+  }
+}
+
+/* ---------- Layout helpers ---------- */
+
+.container {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 6rem 1.5rem;
+}
+
+.container-narrow {
+  max-width: 42rem;
+}
+
+/* No section background: the fixed scene canvas (see .scene) shows through
+   everywhere. Individual pieces of content (.glass) are their own frosted
+   widgets floating over it, instead of one opaque panel masking the frame. */
+.glass {
+  background: rgba(var(--background-rgb), 0.5);
+  border: 1px solid rgba(var(--foreground-rgb), 0.15);
+  border-radius: 1rem;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+}
+
+.muted {
+  color: rgba(var(--foreground-rgb), 0.7);
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+/* ---------- Intro: curtains → stage ---------- */
+
+/* Scroll distance over which the curtains open. Tune this to make the
+   animation faster (smaller) or slower (larger); script.js reads it. */
+.intro {
+  height: 160vh;
+}
+
+/* Scroll runway for the pitch on stage, then the fall through the opening
+   into the painted world, before the content sections come in. */
+.stage-slot {
+  height: 150vh;
+}
+
+/* Act 1: the title on the closed curtains. Fixed colours: it always sits on
+   the dark curtain, whatever the colour scheme. */
+.title-card {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  text-align: center;
+  color: #fff4e0;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.title-kicker {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.title-name {
+  margin: 0;
+  line-height: 0;
+}
+
+/* The painted title image. Its dark-ink lettering needs a light ground to
+   read on the dark curtain: a cream glow behind it, tight and bright close
+   to the letters, wide and soft further out. */
+.title-art {
+  display: block;
+  width: min(86vw, 40rem);
+  height: auto;
+  filter:
+    drop-shadow(0 0 6px rgba(255, 244, 224, 0.85))
+    drop-shadow(0 0 22px rgba(255, 236, 200, 0.75))
+    drop-shadow(0 0 60px rgba(255, 214, 150, 0.45));
+}
+
+.scroll-hint {
+  margin: 1.5rem 0 0;
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.scroll-hint span {
+  display: inline-block;
+  animation: nudge 1.6s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+/* Act 2: the pitch, written on the paper where the harlequin's finger
+   points. --stage-* are set by script.js; the fallbacks roughly match a
+   16:9 viewport. Ink colours are fixed, whatever the colour scheme. */
+.stage-content {
+  position: fixed;
+  left: var(--stage-x, 8vw);
+  top: var(--stage-y, 24vh);
+  width: var(--stage-w, 84vw);
+  height: var(--stage-h, 30vh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  text-align: center;
+  color: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stage-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.4rem, 1.6vh, 1rem);
+  max-width: 40rem;
+  max-height: 100%;
+  padding: 0.5rem 1rem;
+}
+
+.stage-card p {
+  margin: 0;
+}
+
+.stage-content.is-live {
+  pointer-events: auto;
+}
+
+/* Wide screens: the card starts right by the fingertip. */
+.stage-content:not(.is-narrow) {
+  justify-content: flex-start;
+}
+
+/* Narrow screens: no room beside the finger, so across the bottom of the
+   screen, over the drawing, on a soft wash of paper. */
+.stage-content.is-narrow {
+  align-items: flex-end;
+}
+
+.stage-content.is-narrow .stage-card {
+  padding: 1.25rem 1rem;
+  border-radius: 2rem;
+  background: radial-gradient(closest-side, rgba(243, 234, 216, 0.95) 60%, rgba(243, 234, 216, 0));
+}
+
+.stage-content .eyebrow {
+  color: rgba(43, 13, 8, 0.7);
+}
+
+/* The pitch is written straight on the paper, in ink, by hand. A soft
+   paper-coloured glow keeps it readable where it crosses a line. */
+.pitch {
+  max-width: 36rem;
+  font-family: var(--hand);
+  font-weight: 500;
+  font-size: clamp(1.3rem, 2.4vw, 2rem);
+  line-height: 1.25;
+  color: var(--ink);
+  text-shadow: 0 0 6px rgba(243, 234, 216, 0.9), 0 0 14px rgba(243, 234, 216, 0.7);
+}
+
+.stage-content .btn {
+  font-family: var(--hand);
+  font-size: clamp(1rem, 1.6vw, 1.25rem);
+  font-weight: 600;
+  padding: 0.35rem 1.25rem;
+}
+
+.stage-content .btn-solid {
+  background: var(--ink);
+  color: #fff4e0;
+}
+
+.stage-content .btn-outline {
+  border-color: rgba(43, 13, 8, 0.5);
+  color: var(--ink);
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(var(--foreground-rgb), 0.6);
+}
+
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+  padding-top: 0.5rem;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-block;
+  border-radius: 9999px;
+  padding: 0.75rem 1.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.btn:hover {
+  transform: scale(1.04);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn-solid {
+  background: var(--foreground);
+  color: var(--background);
+  border: none;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid rgba(var(--foreground-rgb), 0.2);
+}
+
+/* ---------- Grids / cards ---------- */
+
+.grid-3 {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 3rem;
+}
+
+@media (min-width: 640px) {
+  .grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.card {
+  height: 100%;
+  padding: 1.5rem;
+  text-align: left;
+}
+
+.card h3 {
+  margin: 0 0 0.5rem;
+}
+
+/* ---------- Team: the deck that comes out of the pitch ---------- */
+
+/* Overlaps the whole stage slot (negative margin), so its pinned stage is
+   on screen while the camera zooms into the pitch; it stays pinned until
+   its last 100vh have scrolled by. Faded in by script.js. */
+.deck-slot {
+  position: relative;
+  height: 290vh;
+  margin-top: -150vh;
+  pointer-events: none;
+}
+
+/* Where the nav's "L'équipe" link lands: once the deck is fully out. */
+.deck-anchor {
+  position: absolute;
+  top: 110vh;
+}
+
+.deck-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 5rem 1.5rem 2rem;
+  opacity: 0;
+}
+
+.deck-stage.is-live {
+  pointer-events: auto;
+}
+
+/* Phones: the zoom lands on the drawing itself (the pitch was over it), so
+   wash it back behind the deck, the wash fading out at its edges. */
+@media (max-width: 799px) {
+  .deck-stage {
+    background: linear-gradient(
+      rgba(243, 234, 216, 0),
+      rgba(243, 234, 216, 0.8) 12%,
+      rgba(243, 234, 216, 0.8) 88%,
+      rgba(243, 234, 216, 0)
+    );
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.team-deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  max-width: 64rem;
+}
+
+/* Side by side once open (the panel takes no room while the deck is shut). */
+@media (min-width: 800px) {
+  .team-deck.is-open {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+
+/* A soft wash of paper behind the deck, so it reads over the drawing
+   wherever the zoom has landed. */
+.deck-column {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 1.5rem 0;
+  background: radial-gradient(closest-side, rgba(243, 234, 216, 0.92) 55%, rgba(243, 234, 216, 0));
+}
+
+/* The cards are SeeOne's pixel-art tarot (images/tarot/, 51 × 79 pixels
+   drawn at 4×). Their width is snapped to a multiple of 51px so the art's
+   pixels stay square and even. Shut, they are a neat pile; open, a fan,
+   every card pivoting about a point below the deck. */
+.deck {
+  --card-w: clamp(6.5rem, min(15vw, 18vh), 10rem);
+  --card-w: round(down, clamp(6.5rem, min(15vw, 18vh), 10rem), 51px);
+  position: relative;
+  width: 100%;
+  max-width: 34rem;
+  height: calc(var(--card-w) * 79 / 51 + 2.5rem);
+}
+
+.deck-card {
+  --lift: 0px;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--card-w);
+  aspect-ratio: 51 / 79;
+  margin-left: calc(var(--card-w) / -2);
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  perspective: 900px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  transform-origin: 50% 150%;
+  /* Shut: a pile, each card a hair off the one below. */
+  transform: translate(var(--sx), var(--sy)) rotate(var(--sr));
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
+  transition-delay: calc(var(--i) * 60ms);
+  z-index: var(--i);
+}
+
+.team-deck:not(.is-open) .deck-card:hover,
+.team-deck:not(.is-open) .deck-card:focus-visible {
+  --sy: -0.5rem;
+  transition-delay: 0s;
+}
+
+.team-deck.is-open .deck-card {
+  transform: rotate(var(--angle)) translateY(calc(var(--lift) * -1));
+}
+
+.team-deck.is-open .deck-card:hover,
+.team-deck.is-open .deck-card:focus-visible {
+  --lift: 0.8rem;
+  transition-delay: 0s;
+}
+
+.deck-card:focus-visible {
+  outline: 2px solid #f5c04a;
+  outline-offset: 3px;
+}
+
+/* The chosen card comes out of the fan, upright, on top. */
+.team-deck.is-open .deck-card.is-chosen {
+  --lift: 2.2rem;
+  transform: rotate(0deg) translateY(calc(var(--lift) * -1)) scale(1.06);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+  transition-delay: 0s;
+  z-index: 100;
+}
+
+/* The two faces; shut, the card shows its back. */
+.deck-flip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateY(180deg);
+  transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.3, 1);
+  transition-delay: calc(0.25s + var(--i) * 90ms);
+}
+
+.team-deck.is-open .deck-flip {
+  transform: none;
+}
+
+.deck-front,
+.deck-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.deck-front img,
+.deck-back {
+  image-rendering: pixelated;
+}
+
+.deck-front img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.deck-back {
+  transform: rotateY(180deg);
+  background: #211e20 url("images/tarot/back.png") center / 100% 100%;
+}
+
+/* The member's portrait (tools/team_cards.py), over the arcana's picture:
+   the card's picture window, rows 12–66 and columns 4–46 of the 51 × 79
+   card, inside its dark frame. */
+.deck-front .deck-photo {
+  position: absolute;
+  left: calc(4 / 51 * 100%);
+  width: calc(43 / 51 * 100%);
+  top: calc(12 / 79 * 100%);
+  height: calc(55 / 79 * 100%);
+  image-rendering: pixelated;
+}
+
+/* The member's first name, written in the card's bottom band over the
+   arcana's name (the band's light inside: rows 68–73, columns 5–45), in
+   the card's own light and ink colours; long names get smaller. */
+.deck-name {
+  position: absolute;
+  left: calc(5 / 51 * 100%);
+  width: calc(41 / 51 * 100%);
+  top: calc(68 / 79 * 100%);
+  height: calc(6 / 79 * 100%);
+  display: grid;
+  place-items: center;
+  background: #e9efec;
+  color: #211e20;
+  font-size: min(calc(var(--card-w) * 0.1), calc(var(--card-w) * 0.8 / (var(--chars) * 0.72)));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.deck-hint {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
+  color: var(--ink);
+  text-shadow: 0 0 6px rgba(243, 234, 216, 0.9);
+}
+
+.team-deck.is-open .deck-hint {
+  visibility: hidden;
+}
+
+.member-panel {
+  width: 100%;
+  max-width: 28rem;
+  padding: 1.75rem;
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.team-deck:not(.is-open) .member-panel {
+  display: none;
+}
+
+.member-panel.is-shown {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.member-panel h3 {
+  margin: 0 0 0.25rem;
+  font-family: var(--hand);
+  font-size: 2rem;
+}
+
+/* The member's arcana, above their name. */
+.member-arcana {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(43, 13, 8, 0.65);
+}
+
+.member-bio {
+  margin: 1rem 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-card,
+  .deck-flip,
+  .member-panel.is-shown {
+    transition: none;
+  }
+}
+
+/* ---------- Events: one wallpaper per family ---------- */
+
+/* Each family of events is a full-width band on its own wallpaper: the page
+   steps out of the paper into it (the photo fades in and out at its top and
+   bottom edges), then back. --wallpaper and --focus are set by script.js
+   from data/events.js. */
+/* The page snaps to each band (gently: "proximity", so the scroll-driven
+   intro above is never pulled at). */
+html {
+  scroll-snap-type: y proximity;
+}
+
+.families {
+  display: grid;
+  margin-top: 2rem;
+}
+
+.family {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(5rem, 14vh, 9rem) 1.5rem;
+}
+
+.family.has-wallpaper {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  align-items: center;
+  padding: 6rem 1.5rem 4rem;
+  scroll-snap-align: start;
+}
+
+/* Arriving on a band (.is-active, set by script.js once it fills most of
+   the screen): the wallpaper settles out of a slight zoom and dimness,
+   then the title rises in, then the cards one after another. Leaving it
+   resets, so it plays again on the way back. */
+.family.has-wallpaper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgba(25, 10, 8, 0.25), rgba(25, 10, 8, 0.55)),
+    var(--wallpaper) var(--focus, 50% 50%) / cover no-repeat;
+  -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+  transform: scale(1.08);
+  filter: brightness(0.7) saturate(0.8);
+  transition: transform 1.6s cubic-bezier(0.2, 0.7, 0.2, 1), filter 1.2s ease;
+}
+
+.family.has-wallpaper.is-active::before {
+  transform: none;
+  filter: none;
+}
+
+.family .family-title,
+.family .event-card {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.family .family-title {
+  transition-delay: 0.2s;
+}
+
+.family .event-card {
+  transition-delay: calc(0.4s + var(--k, 0) * 0.1s);
+}
+
+.family.is-active .family-title,
+.family.is-active .event-card {
+  opacity: 1;
+  transform: none;
+}
+
+.family-inner {
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+}
+
+/* Wide screens: the title on the left, the events in a column on the right,
+   leaving the middle of the wallpaper (usually its subject, often on the
+   left) in view. */
+@media (min-width: 900px) {
+  .family.has-wallpaper .family-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+    gap: 3rem;
+    align-items: center;
+  }
+
+  .family.has-wallpaper .family-title {
+    align-self: end;
+    margin: 0;
+    padding-bottom: 1rem;
+  }
+
+  .family.has-wallpaper .family-events {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* ... and they come in from their side. */
+  .family.has-wallpaper .event-card {
+    transform: translateX(48px);
+  }
+
+  .family.has-wallpaper.is-active .event-card {
+    transform: none;
+  }
+
+  .family.has-wallpaper.is-active .event-card:hover {
+    transform: translateX(-4px);
+  }
+}
+
+.family-title {
+  margin: 0 0 1.5rem;
+  font-family: var(--hand);
+  font-size: clamp(2.4rem, 6vw, 4rem);
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.family.has-wallpaper .family-title {
+  color: #fff4e0;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7);
+}
+
+.family-events {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One event: its date as a calendar leaf, then what, where. Light cards,
+   so they read on any wallpaper. */
+.event-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  padding: 1.1rem 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 244, 224, 0.6);
+  background: rgba(250, 244, 230, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  transition: transform 0.3s ease;
+}
+
+.family.is-active .event-card:hover {
+  transform: translateY(-3px);
+  transition-delay: 0s;
+}
+
+.family.is-active .event-card.is-past {
+  opacity: 0.6;
+}
+
+.event-date {
+  display: grid;
+  place-content: center;
+  width: 3.4rem;
+  height: 3.6rem;
+  border-radius: 0.6rem;
+  border-top: 6px solid #c0263b;
+  background: #fffaf0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  text-align: center;
+  line-height: 1;
+}
+
+.event-card.is-today .event-date {
+  background: var(--ink);
+  color: #fff4e0;
+}
+
+.event-day {
+  font-family: var(--hand);
+  font-size: 1.7rem;
+  font-weight: 700;
+}
+
+.event-month {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.event-meta {
+  margin: 0 0 0.2rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(43, 13, 8, 0.65);
+}
+
+.event-badge {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 9999px;
+  background: #c0263b;
+  color: #fff4e0;
+  font-weight: 700;
+}
+
+.event-title {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 1.6rem;
+  line-height: 1.15;
+}
+
+.event-text {
+  margin: 0.35rem 0 0;
+  color: rgba(43, 13, 8, 0.8);
+  white-space: pre-line; /* the line breaks written in events.js */
+}
+
+/* Hotlines: the services, then the numbers (each a button that calls it). */
+.hotlines {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px dashed rgba(43, 13, 8, 0.25);
+}
+
+.hotline-services {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--hand);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.hotline-services li::before {
+  content: "✦ ";
+  color: #c0263b;
+  font-size: 0.8em;
+}
+
+.hotline-phones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.hotline-phone {
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: #fff4e0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  transition: background 0.2s ease;
+}
+
+.hotline-phone::before {
+  content: "☎ ";
+}
+
+.hotline-phone:hover,
+.hotline-phone:focus-visible {
+  background: #c0263b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .family.has-wallpaper::before,
+  .family .family-title,
+  .family .event-card {
+    transition: none;
+  }
+}
+
+/* ---------- Order: a restaurant menu, then the Google Form ---------- */
+
+/* A cream menu card with a double ink rule just inside its edge. */
+.menu-card {
+  position: relative;
+  padding: 3rem clamp(1.25rem, 5vw, 3rem) 2rem;
+  border-radius: 0.75rem;
+  background: rgba(250, 244, 230, 0.94);
+  box-shadow: 0 18px 50px rgba(43, 13, 8, 0.25);
+  color: var(--ink);
+  text-align: center;
+}
+
+.menu-card::before {
+  content: "";
+  position: absolute;
+  inset: 0.6rem;
+  border: 3px double rgba(43, 13, 8, 0.55);
+  border-radius: 0.4rem;
+  pointer-events: none;
+}
+
+.menu-kicker {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #c0263b;
+}
+
+.menu-title {
+  margin: 0.25rem 0 0;
+  font-family: var(--hand);
+  font-size: clamp(2.6rem, 8vw, 4rem);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.menu-ornament {
+  margin: 0.5rem 0 1.75rem;
+  color: #c0263b;
+  letter-spacing: 0.6em;
+  font-size: 0.8rem;
+}
+
+.menu-list {
+  display: grid;
+  gap: 1.1rem;
+  max-width: 30rem;
+  margin: 0 auto 2rem;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+/* "Dîner ........ Mardi 8 décembre", then the dish under it. */
+.menu-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.menu-meal {
+  font-family: var(--hand);
+  font-size: clamp(1.35rem, 5vw, 1.6rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.menu-dots {
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 2px dotted rgba(43, 13, 8, 0.4);
+}
+
+.menu-day {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: right;
+}
+
+.menu-dish {
+  margin: 0.15rem 0 0;
+  font-style: italic;
+  color: rgba(43, 13, 8, 0.75);
+}
+
+.menu-lead {
+  margin: 0 0 0.75rem;
+  font-family: var(--hand);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+/* Google's form page is white and sizes itself to the frame's width; give
+   it the card's width and enough height that it rarely needs to scroll. */
+.menu-form iframe {
+  display: block;
+  width: 100%;
+  height: 900px;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(43, 13, 8, 0.15);
+}
+
+.fine-print {
+  margin: 1rem 0.5rem 0.25rem;
+  font-size: 0.8rem;
+  color: rgba(43, 13, 8, 0.6);
+}
+
+/* ---------- Footer ---------- */
+
+.footer {
+  margin: auto 1.5rem 1.5rem;
+  padding: 1.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: rgba(var(--foreground-rgb), 0.6);
+}
+
+/* Credits for borrowed artwork, on their own line. */
+.credit {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+}
+
+.credit a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- Reveal-on-scroll ---------- */
+
+.reveal {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.grid-3 .reveal:nth-child(2) {
+  transition-delay: 0.1s;
+}
+
+.grid-3 .reveal:nth-child(3) {
+  transition-delay: 0.2s;
+}

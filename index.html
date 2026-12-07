@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CART'NAVAL</title>
+    <meta name="description" content="Campagne Bureau Des Arts 2026 - CART'NAVAL" />
+    <link rel="icon" href="images/logo.jpeg" type="image/jpeg" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="scene" aria-hidden="true">
+      <!-- The world behind the curtains, back to front: a sheet of paper
+           (the .scene background), then the harlequin drawing itself on
+           it. Depth is faked by moving the layers at different speeds
+           (data-depth: <1 = far, moves less; >1 = near, moves more), with
+           the curtains (the canvas below) as the nearest layer of all. -->
+      <div class="world" id="world">
+        <div class="layer" data-depth="1">
+          <div class="harlequin-stage" id="harlequin" data-harlequin="images/harlequin/" data-harlequin-manual></div>
+        </div>
+      </div>
+      <div class="scene-veil" id="sceneVeil"></div>
+      <canvas id="sceneCanvas"></canvas>
+      <div class="scene-loading" id="sceneLoading">Chargement du décor… <span id="loadPct">0</span>%</div>
+    </div>
+
+    <!-- Foreground layer: in front of the content, so the site sits
+         *inside* the scene rather than on top of it. Never clickable. -->
+    <div class="scene-front" id="sceneFront" aria-hidden="true">
+      <div class="bunting-sway"><div class="bunting" id="bunting"></div></div>
+      <div class="confetti" id="confetti"></div>
+    </div>
+
+    <div class="nav-wrapper">
+      <header class="nav-pill" id="navPill">
+        <button type="button" id="logoBtn" class="nav-logo">CART'NAVAL</button>
+        <ul class="nav-links">
+          <li><a href="#team">L’équipe</a></li>
+          <li><a href="#events">Événements</a></li>
+          <li><a href="#command">Commander</a></li>
+        </ul>
+      </header>
+    </div>
+
+    <!-- Act 1: shown on the closed curtains, fades as they part. -->
+    <div class="title-card" id="titleCard">
+      <p class="title-kicker">Campagne BDA 2026</p>
+      <!-- The hand-painted title (images/carnaval_title.png, cut out of
+           images/scene.jpeg); the alt text keeps it readable as
+           "CART'NAVAL" for screen readers and search engines. -->
+      <h1 class="title-name"><img class="title-art" src="images/carnaval_title.png" alt="CART'NAVAL" width="1463" height="823" /></h1>
+      <p class="scroll-hint">Défilez pour lever le rideau <span aria-hidden="true">↓</span></p>
+    </div>
+
+    <main>
+      <!-- Scroll runway for the curtain animation (its height = the
+           animation's scroll distance, read by script.js). -->
+      <div id="intro" class="intro" aria-hidden="true"></div>
+
+      <!-- Act 2: the stage. The pitch is written on the paper where the
+           harlequin's finger points (placed by script.js) and appears once
+           the curtains are open. Scrolling through this slot then zooms the
+           camera into the pitch, past the curtains (act 3). -->
+      <section id="top" class="stage-slot">
+        <div class="stage-content" id="stageContent">
+          <div class="stage-card">
+            <p class="eyebrow">Campagne BDA 2026</p>
+            <p class="pitch">
+                PREPAREZ-VOUS A ÊTRE EBLOUIS ! <br/>
+
+                Pour cette campagne, nous vous avons concocté un programme
+                haut en couleur, avec des activités pour tous les goûts et
+                des repas à tomber par terre ! <br/>
+            </p>
+            <div class="cta-row">
+              <!-- The campaign newspaper (downloads/; a lighter copy of
+                   sources/T-Ponch Carnaval.pdf, see sources/README.md). -->
+              <a href="downloads/t-ponch-carnaval.pdf" download="T-Ponch Carnaval.pdf" class="btn btn-solid" type="application/pdf">Télécharger le T-Ponch <span aria-hidden="true">↓</span> <small>(PDF, 8 Mo)</small></a>
+              <a href="#command" class="btn btn-outline">Nous contacter</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Act 3's landing: the camera zooms into the pitch and a deck of cards
+           comes out of it, pinned on screen for a while (the slot overlaps
+           the stage slot, see .deck-slot). Click the deck: the cards are
+           dealt and turned over, one per team member; click one to read
+           about them. -->
+      <section class="deck-slot" aria-labelledby="teamTitle">
+        <span class="deck-anchor" id="team"></span>
+        <div class="deck-stage" id="deckStage">
+          <h2 class="visually-hidden" id="teamTitle">L’équipe</h2>
+          <div class="team-deck" id="teamDeckWrap">
+            <div class="deck-column">
+              <div class="deck" id="teamDeck" role="group" aria-label="Membres de l’équipe"></div>
+              <p class="deck-hint" id="deckHint">Cliquez sur le paquet pour découvrir l’équipe</p>
+            </div>
+            <div class="glass member-panel" id="memberPanel" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+
+      <section id="events" class="section">
+        <div class="container">
+        </div>
+        <!-- One band per family of events, each on its own wallpaper
+             (data/events.js), full width: built by script.js. -->
+        <div class="families" id="eventsList"></div>
+      </section>
+
+      <section id="command" class="section order">
+        <div class="container container-narrow">
+          <!-- A restaurant menu: the meals (the "repas" events of
+               data/events.js, filled in by script.js), then the order form,
+               a Google Form (answers go to the team's Google account). Its
+               own page:
+               https://docs.google.com/forms/d/e/1FAIpQLSfg9TcoCehqZGsTJkm7uFluXoUrnN3eZZSvuXK9YCa4qetbCA/viewform -->
+          <div class="menu-card reveal">
+            <p class="menu-kicker">La carte</p>
+            <h2 class="menu-title">Tu veux manger ?</h2>
+            <p class="menu-ornament" aria-hidden="true">✦ ✦ ✦</p>
+            <ul class="menu-list" id="menuList"></ul>
+            <p class="menu-lead">Commande ici :</p>
+            <div class="menu-form">
+              <iframe
+                src="https://docs.google.com/forms/d/e/1FAIpQLSfg9TcoCehqZGsTJkm7uFluXoUrnN3eZZSvuXK9YCa4qetbCA/viewform?embedded=true"
+                title="Formulaire de commande"
+                loading="lazy"
+              >Chargement…</iframe>
+            </div>
+            <p class="fine-print">
+              Ces informations ne seront pas partagées avec des tiers et seront détruites après la campagne.
+              Nous ne les utiliserons que pour préparer les repas.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      &copy; <span id="year"></span> CART'NAVAL — Campagne BDA 2026.
+      <span class="credit">Cartes de tarot : <a href="https://seeone.itch.io/tarot-cards" target="_blank" rel="noopener">Tarot Cards</a> par SeeOne</span>
+    </footer>
+
+    <!-- The content: plain script files (not fetched JSON), so the page also
+         works opened straight from disk. -->
+    <script src="data/team.js"></script>
+    <script src="data/events.js"></script>
+    <script src="harlequin.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
